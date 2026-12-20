@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -20,6 +20,8 @@ DATA = Path(os.environ.get("DATA_DIR", "/data"))
 JOBS = DATA / "jobs"
 JOBS.mkdir(parents=True, exist_ok=True)
 APP_DIR = Path(__file__).parent
+PRESETS = {path.stem: json.loads(path.read_text(encoding="utf-8"))
+           for path in sorted((APP_DIR / "presets").glob("*.json"))}
 
 STAGES = [
     ("s1_prepare", "Фото: фон, ориентиры, кропы"),
@@ -102,12 +104,22 @@ def save_upload(jd: Path, name: str, f: Optional[UploadFile]):
         shutil.copyfileobj(f.file, out)
 
 
+@app.get("/api/presets")
+def list_presets():
+    return PRESETS
+
+
 @app.post("/api/jobs")
-async def create_job(front: UploadFile = File(...), profile1: Optional[UploadFile] = File(None),
+async def create_job(request: Request, front: UploadFile = File(...), profile1: Optional[UploadFile] = File(None),
                      profile2: Optional[UploadFile] = File(None), body: Optional[UploadFile] = File(None),
                      height_mm: float = Form(150), colors: int = Form(1), base: bool = Form(True),
                      refine: bool = Form(False), quality: str = Form("portrait"), seed: int = Form(12345), head_scale: float = Form(1.12, ge=.95, le=1.25),
-                     profile1_side: str = Form("auto"), body_mirror: bool = Form(False)):
+                     profile1_side: str = Form("auto"), body_mirror: bool = Form(False),
+                     preset: str = Form("")):
+    if preset and preset not in PRESETS:
+        raise HTTPException(422, "Unknown preset")
+    if preset == "jersey20" and not (body and body.filename):
+        raise HTTPException(422, "Для формы №9 нужно фото в полный рост")
     job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     jd = JOBS / job_id
     (jd / "input").mkdir(parents=True)
@@ -119,6 +131,11 @@ async def create_job(front: UploadFile = File(...), profile1: Optional[UploadFil
                   quality=quality, seed=seed, head_scale=head_scale, mode="graft", texture=colors > 1,
                   profile1_side=profile1_side if profile1_side in ("left", "right") else "auto",
                   body_mirror=body_mirror)
+    if preset:
+        submitted = await request.form()
+        params.update({k: v for k, v in PRESETS[preset].items()
+                       if k not in params or k not in submitted})
+        params.update(preset=preset, texture=params["colors"] > 1)
     (jd / "params.json").write_text(json.dumps(params, indent=2), encoding="utf-8")
     write_state(jd, id=job_id, status="queued", created=time.time(), params=params)
     q.put(job_id)

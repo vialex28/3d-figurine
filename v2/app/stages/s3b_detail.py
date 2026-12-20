@@ -48,9 +48,11 @@ def main():
     if src is None or lm is None:
         warn(jd, "Точки лица не найдены. Сохранена исходная голова.")
         return
-    folder=Path('/models/tddfa')
+    from weights import ROOT, face
+    folder=ROOT / "tddfa"
     data=dict(src=src,lm=lm,scale=scale,origin=f(np.zeros((1,2)))[0])
     if (folder/'face.npz').exists() and (folder/'mb.onnx').exists():
+        face(folder)
         v,tri,ids=reconstruct(photo,lm,folder)
         log(f"3DDFA {v.shape} {v.min(0)} {v.max(0)}")
         trimesh.Trimesh(v,tri[:,::-1],process=False).export(out/'bfm.ply')

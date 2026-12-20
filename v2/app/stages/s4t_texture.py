@@ -17,7 +17,6 @@ from PIL import Image
 
 from .common import job_dir, params, load_json, log, warn
 
-PAINT_REPO = "tencent/Hunyuan3D-2"
 PAINT_SUB = "hunyuan3d-paint-v2-0-turbo"
 
 
@@ -46,25 +45,31 @@ LOWRAM_LOADER = PATCH_MARK + '''
 '''
 
 
-def patch_unet_loader():
-    """Штатный загрузчик UNet Paint читает .bin на 7.3 ГБ целиком (+ fp32-модель) — в VM Docker OOM.
-    Подменяем: пустая модель + fp16 safetensors (3.7 ГБ) с assign=True."""
-    import glob
-    root = os.path.join(os.environ.get("HF_HOME", "/models/hf"), "hub", "models--tencent--Hunyuan3D-2")
-    for f in glob.glob(os.path.join(root, "snapshots", "*", PAINT_SUB, "unet", "modules.py")):
-        src = open(f, encoding="utf-8").read()
-        if PATCH_MARK in src:
-            continue
-        anchor = "            config = json.load(file)\n"
-        assert anchor in src, "формат modules.py изменился"
-        src = src.replace(anchor, anchor + LOWRAM_LOADER, 1)
-        real = os.path.realpath(f)
-        os.remove(f)                       # снапшот — симлинк на blob: пишем свой файл
-        open(f, "w", encoding="utf-8").write(src)
-        log(f"загрузчик UNet Paint пропатчен ({real})")
+def prepare_paint(root):
+    """Create a temporary model tree. Never modify verified upstream files."""
+    from weights import MODULE, paint
+    for name, original in paint().items():
+        target = root / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        if name == MODULE:
+            src = original.read_text(encoding="utf-8")
+            anchor = "            config = json.load(file)\n"
+            if src.count(anchor) != 1:
+                raise ValueError("Unexpected Paint UNet loader")
+            target.write_text(src.replace(anchor, anchor + LOWRAM_LOADER, 1), encoding="utf-8")
+        else:
+            target.symlink_to(original.resolve())
 
 
 def run_paint(mesh, image):
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as tmp:
+        prepare_paint(Path(tmp))
+        return _run_paint(mesh, image, tmp)
+
+
+def _run_paint(mesh, image, model_dir):
     """Hunyuan3DPaintPipeline.__call__, но модели грузятся по очереди и выгружаются:
     в VM Docker ~7.6 ГБ RAM, две модели сразу не помещаются."""
     import torch
@@ -74,8 +79,7 @@ def run_paint(mesh, image):
     from hy3dgen.texgen.utils.uv_warp_utils import mesh_uv_wrap
 
     P.Hunyuan3DPaintPipeline.load_models = lambda self: None
-    pipe = P.Hunyuan3DPaintPipeline.from_pretrained(PAINT_REPO, subfolder=PAINT_SUB)
-    patch_unet_loader()
+    pipe = P.Hunyuan3DPaintPipeline.from_pretrained(model_dir, subfolder=PAINT_SUB)
     cfg = pipe.config
 
     t = time.time()

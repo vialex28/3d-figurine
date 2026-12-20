@@ -1,0 +1,19 @@
+{
+  "quality": "portrait",
+  "seed": 12345,
+  "height_mm": 150,
+  "colors": 1,
+  "base": true,
+  "mode": "graft",
+  "texture": false,
+  "head_model": "mv",
+  "body_relief": "dec20",
+  "allow_oblique_profile": true,
+  "profile1_side": "left",
+  "head_scale": 1.12,
+  "reference_head_ratio": 0.126,
+  "natural_portrait": true,
+  "shoulder_factor": 1.0,
+  "face_finish": true,
+  "profile_detail": true
+}

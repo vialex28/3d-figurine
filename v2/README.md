@@ -4,6 +4,26 @@
 
 Run these commands from `v2` with the service running. Replace `JOB_ID` with the value after `?job=` in the browser address bar. **Back up any results you want to keep before rerunning a job.** A rerun overwrites files in that job’s directory.
 
+## Reuse a preset
+
+List the [available presets](http://127.0.0.1:8012/api/presets) with `GET /api/presets`. Pass a preset name as a multipart field to `POST /api/jobs`. Explicit form fields override the preset. The service saves the resolved settings in the job’s `params.json`. Omitting the preset keeps the standard behavior.
+
+```bash
+curl -F preset=true20 -F front=@front.jpg -F profile1=@left.jpg -F profile2=@right.jpg -F body=@body.jpg http://127.0.0.1:8012/api/jobs
+```
+
+Use `curl.exe` in Windows PowerShell. Replace the example filenames with your own. See [setup and preset descriptions](../README.md) for the expected camera angles.
+
+## Model verification
+
+The [model lock](app/weights.lock.json) applies to v2. Both on-demand loading and the bulk download use the same revisions. During generation the container caches successful checks for large files until their path, file identity, size or timestamps change. The CLI always verifies every byte. Paint patches a temporary copy of the UNet loader to avoid modifying the original cache. The original and locally converted 3DDFA file pairs have separate checksums.
+
+Run these offline tests to check the preset API, checksum failures and temporary Paint patch without dispatching GPU jobs.
+
+```bash
+docker compose -p figurinev2 exec -T portrait python test_setup.py
+```
+
 ## Pipeline stages
 
 | Stage | What it does | Output |

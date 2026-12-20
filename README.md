@@ -20,7 +20,7 @@ Turn photos into a **3D-printable bust or full-body figurine**. Start with a fro
 | --- | --- |
 | GPU | Use an NVIDIA driver compatible with CUDA 12.4. Plan for 8 GB of VRAM for single-color portraits. In one test, PyTorch allocated about 6.5 GiB during shape generation alone. Texture generation may need more. |
 | CPU and RAM | Start with 4 CPU cores and 16 GB of system RAM. With 32 GB, you can allocate 12–16 GB to Docker. System RAM and GPU memory are separate. |
-| Storage | Allow at least 60 GB of free SSD space for images, build cache, weights and jobs. The tested Docker image occupied about 13.5 GB. Keep extra space for repeated runs. |
+| Storage | Allow at least 80 GB of free SSD space for images, build cache, weights and jobs. The tested Docker image occupied about 13.5 GB. Keep extra space for repeated runs. |
 | Software | Install Git, Docker with `docker compose`, and a WebGL-capable browser. Docker handles Python, PyTorch and the CUDA build tools. Install the NVIDIA driver on the host. |
 | Network | The build and initial runs download files from Docker Hub, GitHub, PyPI, Hugging Face and MediaPipe model storage. The browser loads Three.js from jsDelivr for the 3D viewer. |
 
@@ -98,15 +98,25 @@ docker compose -p figurinev2 run --rm --no-deps portrait python -c "import torch
 
 You should see your GPU’s name. If the check fails, see [Troubleshooting](#help).
 
-### Optional facial refinement with 3DDFA V2
+### Download and verify all v2 models
 
-You can generate a portrait without these files. For extra facial detail in Portrait 512 mode, review the terms for [3DDFA V2](https://github.com/cleardusk/3DDFA_V2) and its models, then run this command once from `v2`.
+From `v2`, run this command once after building the image. Review the [Hunyuan3D](https://github.com/Tencent-Hunyuan/Hunyuan3D-2) and [3DDFA V2](https://github.com/cleardusk/3DDFA_V2) terms before downloading.
 
 ```bash
-docker compose -p figurinev2 run --rm --no-deps portrait sh -ec "python -m pip install --no-deps onnx==1.17.0 && python setup_face.py"
+docker compose -p figurinev2 run --rm --no-deps portrait python weights.py
 ```
 
-The [setup script](v2/app/setup_face.py) downloads the model data and MobileNet definition from a pinned revision, verifies SHA-256 checksums, converts the weights and compares ONNX output with PyTorch. It creates `mb.onnx` and `face.npz` in `models/tddfa/`. Running it again preserves a complete installation. If only one file exists, move it to a backup directory before retrying.
+Allow about **34 GB for weights** in addition to the Docker build. The [loader](v2/app/weights.py) checks SHA-256 digests, reuses verified files and downloads missing files. It covers single-view, multiview and turbo geometry, FlashVDM, Paint, Delight, MediaPipe, ISNet and 3DDFA. The [lock file](v2/app/weights.lock.json) records exact revisions and checksums. The [3DDFA converter](v2/app/setup_face.py) also pins its source files.
+
+To audit an existing installation without fetching missing files, run the following command. It reads every model in full, which can take several minutes on Windows.
+
+```bash
+docker compose -p figurinev2 run --rm --no-deps portrait python weights.py --check
+```
+
+If a digest differs, move the reported file to a backup location, then run the download command again. For 3DDFA, back up both `models/tddfa/face.npz` and `models/tddfa/mb.onnx` together. Keep each pair from the same installation.
+
+You can skip the full download for a small first test. The app fetches the models needed for each job on demand. Facial refinement with 3DDFA remains optional and requires the full setup command or the [converter](v2/app/setup_face.py). The browser viewer still needs access to jsDelivr.
 
 ## 3. Start the app
 
@@ -123,13 +133,25 @@ The last command should print `200`. If the connection fails during startup, wai
 
 The web interface is in Russian. The labels below match the controls you’ll see.
 
-1. **Try a bust first.** Upload a clear front-facing portrait, select one color and Portrait 512 (**Портрет 512**), then click **Сделать модель** (Create model). The first run takes longer because the app downloads weights. Switching models may trigger additional downloads.
+1. **Try a bust first.** Upload a clear front-facing portrait, select one color and Portrait 512 (**Портрет 512**), then click **Сделать модель** (Create model). The first run verifies the required weights and downloads any missing ones.
 2. **For a full-body figurine**, start a new job and add a photo showing the entire person from head to soles. Keep the arms slightly away from the torso and leave space between the legs. Check the mirror selfie option if applicable.
 3. **For side views**, photograph both profiles at about 90° in even light. Remove headphones and stand at least a meter from the camera to avoid wide-angle distortion. Check for warnings about skipped views. If the app accepts only one profile, it mirrors that view for the opposite side.
 4. Start with 150 mm, one color and a base. The default head scale of 112% applies to an estimate from each photo. If the head looks too large, lower the percentage and click **Пересчитать** (Recalculate) to reuse the existing geometry. For color textures, select multiple colors when creating a new job.
 5. Once the job finishes, inspect the face, neck, fingers and base from several angles. Click **Скачать 3MF** (Download 3MF). Check dimensions, overhangs, supports and fine details in your slicer’s layer preview. The base affects total height. A 150 mm setting produced a 151.6 mm model in one test.
 
 Jobs run sequentially on one GPU. See the [v2 guide](v2/README.md) for pipeline stages, mesh checks and experimental settings.
+
+### Choose a preset
+
+Use **Пресет** at the top of the form. The standard option keeps the default pipeline. Choosing a preset fills in its settings. You can then adjust the visible fields before submitting.
+
+| Preset | Intended input | What it changes |
+| --- | --- | --- |
+| [scale112](v2/app/presets/scale112.json) · Анфас | Front portrait, optionally a full-body photo | Single-view head, beard and ear detail, 112% head scale and slightly narrower shoulders |
+| [true20](v2/app/presets/true20.json) · Портрет | Front portrait, two profiles and full-body photo | Multiview head, facial refinement, beard detail and a calibrated head-to-body ratio |
+| [jersey20](v2/app/presets/jersey20.json) · Спортивная форма №9 | Same views as true20, with a full-body photo required | Adds raised jersey numbers, seams, watch and shoe details to the true20 settings |
+
+For the two multiview presets, the nose should point left in profile 1 and right in profile 2. Adjust the direction field if needed. These presets come from one bearded subject. **The jersey relief uses fixed coordinates** and may miss the clothing on another pose. Start with true20 for a new subject. The presets reproduce settings, not the original subject or a guaranteed likeness.
 
 ## Files and privacy
 

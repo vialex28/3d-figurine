@@ -32,6 +32,8 @@ def main():
     target.mkdir(parents=True, exist_ok=True)
     outputs = ["face.npz", "mb.onnx"]
     if all((target / name).exists() for name in outputs):
+        from weights import face
+        face(target)
         print("3DDFA already installed")
         return
     if any((target / name).exists() for name in outputs):
@@ -63,6 +65,8 @@ def main():
         session = ort.InferenceSession(str(folder / "mb.onnx"), providers=["CPUExecutionProvider"])
         np.testing.assert_allclose(session.run(None, {"input": sample.numpy()})[0],
                                    model(sample).detach().numpy(), atol=1e-4, rtol=1e-4)
+        from weights import face
+        face(folder)
         for name in outputs:
             (folder / name).replace(target / name)
     print("Installed 3DDFA in", target)

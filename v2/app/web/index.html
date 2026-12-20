@@ -43,6 +43,10 @@
 <main>
 <aside>
   <form id="form">
+    <label class="f">Пресет <select name="preset" id="preset">
+      <option value="">Стандартный</option>
+    </select></label>
+    <p id="preset-note" class="muted" style="font-size:12px" aria-live="polite" hidden></p>
     <div class="slots">
       <label class="slot req"><b>Анфас</b><small>лицо прямо, глаза в камеру</small><input type="file" name="front" accept="image/*" required><img></label>
       <label class="slot"><b>Профиль 1 (необязательно)</b><small>строго сбоку 90°: одно ухо, второго глаза не видно</small><input type="file" name="profile1" accept="image/*"><img></label>
@@ -94,6 +98,35 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
 let current = null, timer = null, loadedUrl = null, mode = 'q';
+
+const presetNames = {
+  scale112: 'Анфас · 112%',
+  true20: 'Портрет · два профиля',
+  jersey20: 'Спортивная форма №9'
+};
+fetch('/api/presets').then(r => r.json()).then(presets => {
+  const select = $('#preset'), fields = select.form.elements;
+  for (const [key, label] of Object.entries(presetNames)) {
+    if (presets[key]) select.add(new Option(label, key));
+  }
+  select.addEventListener('change', () => {
+    const p = presets[select.value] || {};
+    for (const name of ['quality','height_mm','colors','seed','profile1_side']) {
+      const el = fields.namedItem(name);
+      el.value = p[name] ?? (el.options ? [...el.options].find(o=>o.defaultSelected)?.value ?? el.options[0].value : el.defaultValue);
+    }
+    fields.head_percent.value = Math.round((p.head_scale ?? 1.12)*100);
+    fields.base.checked = p.base ?? true;
+    fields.refine.checked = false;
+    fields.body.required = Boolean(p.body_relief);
+    const note = $('#preset-note');
+    note.hidden = !select.value;
+    note.textContent = p.head_model === 'single'
+      ? 'Голова по анфасу. Включена обработка ушей и бороды.'
+      : 'Для портрета с бородой. Профиль 1 — нос влево, профиль 2 — вправо.';
+    if (p.body_relief) note.textContent += ' Нужен снимок в полный рост. Рельеф рассчитан на одну позу и может не совпасть с одеждой.';
+  });
+}).catch(err => console.warn('Presets unavailable', err));
 
 // ---------- выбор фото ----------
 document.querySelectorAll('.slot input').forEach(inp => inp.addEventListener('change', () => {

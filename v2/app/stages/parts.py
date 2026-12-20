@@ -4,10 +4,6 @@
 Борода/брови — тёмное внутри лица + волосы ниже носа. Одежда делится на верх/низ по линии бёдер,
 обувь — всё ниже лодыжек.
 """
-import os
-import urllib.request
-from pathlib import Path
-
 import numpy as np
 
 NONE, SKIN, HAIR, BEARD, TOP, BOTTOM, SHOES, OTHER, BASE = range(9)
@@ -15,16 +11,9 @@ NPARTS = 9
 NAMES = {SKIN: "кожа", HAIR: "волосы", BEARD: "борода/брови", TOP: "верх одежды", BOTTOM: "низ одежды",
          SHOES: "обувь", OTHER: "аксессуары", BASE: "подставка"}
 
-MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/image_segmenter/"
-             "selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite")
-
-
 def model_path() -> str:
-    p = Path(os.environ.get("MODELS_DIR", "/models")) / "mediapipe" / "selfie_multiclass.tflite"
-    if not p.exists():
-        p.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(MODEL_URL, p)
-    return str(p)
+    from weights import ROOT
+    return str(ROOT / "mediapipe/selfie_multiclass.tflite")
 
 
 class PartSegmenter:

@@ -194,6 +194,8 @@ def main():
     jd = job_dir()
     out = jd / "prep"
     out.mkdir(exist_ok=True)
+    from weights import vision
+    vision(install_pose=find_input(jd, "body") is not None)
     seg = Segmenter()
     fm = FaceMesh()
     from .parts import PartSegmenter, preview as parts_preview

@@ -22,19 +22,8 @@ QUALITY = {
 
 
 def ensure_weights(repo, subfolder):
-    """Качаем только config + safetensors (штатный загрузчик тянет ещё и .ckpt — вдвое больше).
-    Кладём туда, где hy3dgen ищет локальные веса: $HY3DGEN_MODELS/<repo>/<subfolder>."""
-    from huggingface_hub import snapshot_download
-    root = os.path.expanduser(os.environ.get("HY3DGEN_MODELS", "~/.cache/hy3dgen"))
-    target = os.path.join(root, repo, subfolder)
-    if os.path.exists(os.path.join(target, "config.yaml")) and any(
-            f.endswith(".safetensors") for f in os.listdir(target)):
-        return
-    log(f"скачиваю веса {repo}/{subfolder} (один раз)...")
-    t = time.time()
-    snapshot_download(repo_id=repo, allow_patterns=[f"{subfolder}/config.yaml", f"{subfolder}/*.safetensors"],
-                      local_dir=os.path.join(root, repo))
-    log(f"веса {subfolder} скачаны за {time.time() - t:.0f}s")
+    from weights import shape
+    shape(repo, subfolder)
 
 
 def load_pipeline(subfolder, repo="tencent/Hunyuan3D-2mv", flash=True):
