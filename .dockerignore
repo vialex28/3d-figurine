@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!constraints.txt
+!app/
+!app/**
+**/__pycache__
+**/*.pyc

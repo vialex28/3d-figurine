@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>view</title>
+<style>html,body{margin:0;background:#222;overflow:hidden}canvas{display:block}</style></head>
+<body>
+<!-- Отладочный просмотр: /view.html?url=<glb>&top=0.15&az=0  (top — доля высоты сверху, az — поворот, °) -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const top = parseFloat(q.get('top') || '1'), az = parseFloat(q.get('az') || '0') * Math.PI / 180;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.6));
+const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(-1, 2, 3); scene.add(d);
+const cam = new THREE.PerspectiveCamera(20, innerWidth / innerHeight, 0.001, 100);
+new GLTFLoader().load(q.get('url') + '?t=' + Date.now(), (g) => {
+  g.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const col = o.geometry.getAttribute('color');
+    if (col) { const c = new THREE.Color();
+      for (let i = 0; i < col.count; i++) { c.fromBufferAttribute(col, i).convertSRGBToLinear(); col.setXYZ(i, c.r, c.g, c.b); }
+      col.needsUpdate = true; }
+    o.material = new THREE.MeshStandardMaterial({ vertexColors: !!col, roughness: 0.8, metalness: 0,
+      map: o.material.map || null });
+  });
+  scene.add(g.scene);
+  const box = new THREE.Box3().setFromObject(g.scene);
+  const h = box.max.y - box.min.y;
+  const y0 = box.max.y - top * h, cy = (box.max.y + y0) / 2, span = box.max.y - y0;
+  const c = box.getCenter(new THREE.Vector3());
+  const dist = span / (2 * Math.tan(THREE.MathUtils.degToRad(10))) * 1.15;
+  cam.position.set(c.x + dist * Math.sin(az), cy, c.z + dist * Math.cos(az));
+  cam.lookAt(c.x, cy, c.z);
+  r.setAnimationLoop(() => r.render(scene, cam));
+  document.title = 'ready';
+});
+</script></body></html>

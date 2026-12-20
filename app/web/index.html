@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фигурка по фото</title>
+<style>
+  :root { --bg:#111418; --panel:#1b2027; --line:#2c333d; --text:#e6e9ee; --muted:#8b95a3; --acc:#4f9dff; --err:#ff6b6b; --warn:#f5c04f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:17px; margin:0; }
+  main { display:grid; grid-template-columns: 380px 1fr; min-height: calc(100vh - 52px); }
+  aside { border-right:1px solid var(--line); padding:16px; overflow:auto; }
+  section { padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .slots { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .slot { border:1px dashed var(--line); border-radius:8px; padding:8px; cursor:pointer; text-align:center; background:var(--panel); min-height:120px; position:relative; }
+  .slot img { max-width:100%; max-height:90px; display:block; margin:4px auto 0; border-radius:4px; }
+  .slot b { display:block; font-size:13px; } .slot small { color:var(--muted); font-size:11px; }
+  .slot.req b::after { content:" *"; color:var(--acc); }
+  .slot input { display:none; }
+  label.f { display:flex; justify-content:space-between; align-items:center; margin:8px 0; gap:8px; }
+  input[type=number], select { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 8px; width:110px; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:9px 14px; font-weight:600; cursor:pointer; }
+  button.sec { background:var(--panel); border:1px solid var(--line); color:var(--text); font-weight:500; }
+  button:disabled { opacity:.5; cursor:default; }
+  .jobs { margin-top:18px; } .jobs div { padding:6px 8px; border-radius:6px; cursor:pointer; display:flex; justify-content:space-between; color:var(--muted); }
+  .jobs div:hover, .jobs div.on { background:var(--panel); color:var(--text); }
+  .st-done { color:#5fd38d } .st-error { color:var(--err) } .st-running, .st-queued { color:var(--warn) }
+  #viewer { flex:1; min-height:420px; background:#0b0d10; border:1px solid var(--line); border-radius:8px; position:relative; }
+  #viewer .hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); }
+  .bar { height:6px; background:var(--panel); border-radius:3px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--acc); transition:width .4s; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .sw { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; background:var(--panel); border-radius:6px; font-size:12px; }
+  .sw i { width:16px; height:16px; border-radius:3px; display:inline-block; border:1px solid #0006; }
+  .warn { color:var(--warn); } .err { color:var(--err); white-space:pre-wrap; font-family:monospace; font-size:12px; max-height:200px; overflow:auto; }
+  .crops img { height:110px; border-radius:6px; background:repeating-conic-gradient(#222 0 25%, #2a2a2a 0 50%) 0 0/16px 16px; }
+  .muted { color:var(--muted); } a { color:var(--acc); }
+</style>
+</head>
+<body>
+<header><h1>Фигурка по фото</h1><span class="muted">3 фото головы + фото в рост → цветной 3MF под многоцветный FDM</span></header>
+<main>
+<aside>
+  <form id="form">
+    <div class="slots">
+      <label class="slot req"><b>Анфас</b><small>лицо прямо, глаза в камеру</small><input type="file" name="front" accept="image/*" required><img></label>
+      <label class="slot req"><b>Профиль 1</b><small>строго сбоку 90°: одно ухо, второго глаза не видно</small><input type="file" name="profile1" accept="image/*" required><img></label>
+      <label class="slot"><b>Профиль 2</b><small>другая сторона; нет — отзеркалю первый</small><input type="file" name="profile2" accept="image/*"><img></label>
+      <label class="slot"><b>В полный рост</b><small>для тела и одежды; нет — будет бюст</small><input type="file" name="body" accept="image/*"><img></label>
+    </div>
+    <p class="muted" style="font-size:12px">Съёмка: ровный свет без резких теней, нейтральный фон, камера на уровне лица и не вплотную (≥1 м, зум ×2) — иначе нос «раздувает». Волосы убрать с лица, очки снять.</p>
+    <label class="f">Высота фигурки, мм <input type="number" name="height_mm" value="150" min="40" max="400"></label>
+    <label class="f">Цветов (филаментов) <input type="number" name="colors" value="1" min="1" max="16"></label>
+    <label class="f">Качество <select name="quality"><option value="fast">быстро</option><option value="normal" selected>норма</option><option value="high">высокое</option></select></label>
+    <label class="f">Профиль 1: нос смотрит <select name="profile1_side"><option value="auto" selected>авто</option><option value="left">влево</option><option value="right">вправо</option></select></label>
+    <label class="f">Фото в рост — селфи в зеркале <input type="checkbox" name="body_mirror"></label>
+    <label class="f">Подгонка силуэта по профилям <input type="checkbox" name="refine"></label>
+    <label class="f">Подставка <input type="checkbox" name="base" checked></label>
+    <label class="f">Seed <input type="number" name="seed" value="12345"></label>
+    <button id="go" type="submit" style="width:100%">Сделать модель</button>
+  </form>
+  <div class="jobs"><div class="muted" style="cursor:default">История</div><div id="jobs"></div></div>
+</aside>
+<section>
+  <div id="head" class="row"><span class="muted">Загрузи фото слева или выбери задачу из истории.</span></div>
+  <div class="bar"><i id="bar" style="width:0"></i></div>
+  <div id="msgs"></div>
+  <div id="viewer"><div class="hint">превью появится здесь</div></div>
+  <div class="row" id="tools" style="display:none">
+    <button class="sec" id="vq">Палитра</button><button class="sec" id="vf">Полный цвет</button>
+    <a id="dl" href="#"><button>Скачать 3MF</button></a>
+    <span class="muted">Пересчитать без GPU:</span>
+    <input type="number" id="rc" min="1" max="16" title="цветов"> цв.
+    <input type="number" id="rh" min="40" max="400" title="высота"> мм
+    <button class="sec" id="rr">Пересчитать</button>
+  </div>
+  <div class="row" id="pal"></div>
+  <div class="row crops" id="crops"></div>
+  <div class="muted" id="logs"></div>
+</section>
+</main>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const $ = (s) => document.querySelector(s);
+let current = null, timer = null, loadedUrl = null, mode = 'q';
+
+// ---------- выбор фото ----------
+document.querySelectorAll('.slot input').forEach(inp => inp.addEventListener('change', () => {
+  const img = inp.parentElement.querySelector('img');
+  img.src = inp.files[0] ? URL.createObjectURL(inp.files[0]) : '';
+}));
+
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  for (const k of ['profile2', 'body']) if (!fd.get(k) || !fd.get(k).size) fd.delete(k);
+  fd.set('refine', e.target.refine.checked); fd.set('base', e.target.base.checked); fd.set('body_mirror', e.target.body_mirror.checked);
+  $('#go').disabled = true;
+  const r = await fetch('/api/jobs', { method: 'POST', body: fd });
+  $('#go').disabled = false;
+  if (!r.ok) { alert('Ошибка: ' + await r.text()); return; }
+  const { id } = await r.json();
+  loadJobs(); open(id);
+});
+
+async function loadJobs() {
+  const list = await (await fetch('/api/jobs')).json();
+  $('#jobs').innerHTML = list.map(j => `<div data-id="${j.id}" class="${j.id === current ? 'on' : ''}">
+    <span>${j.id}</span><span class="st-${j.status}">${({done:'готово',error:'ошибка',running:'идёт',queued:'в очереди'})[j.status] || j.status}</span></div>`).join('');
+  $('#jobs').querySelectorAll('[data-id]').forEach(d => d.onclick = () => open(d.dataset.id));
+}
+
+function open(id) { current = id; loadedUrl = null; clearInterval(timer); poll(); timer = setInterval(poll, 2000); loadJobs(); }
+
+async function poll() {
+  const r = await fetch(`/api/jobs/${current}`); if (!r.ok) return;
+  const j = await r.json();
+  const n = j.stage_count || 6, i = j.status === 'done' ? n : (j.stage_index || 0);
+  $('#bar').style.width = (100 * i / n) + '%';
+  const el = j.started ? Math.round(((j.finished || Date.now() / 1000) - j.started)) : 0;
+  $('#head').innerHTML = `<b>${j.id}</b> <span class="st-${j.status}">${j.status}</span>
+     <span class="muted">${j.status === 'running' ? (j.stage_title || '') : ''} ${el ? '· ' + Math.floor(el / 60) + ':' + String(el % 60).padStart(2, '0') : ''}
+     ${j.queue_len ? '· в очереди ещё ' + j.queue_len : ''}</span>`;
+  let m = '';
+  (j.warnings || []).forEach(w => m += `<div class="warn">⚠ ${w}</div>`);
+  if (j.error) m += `<div class="err">${j.error}\n\n${j.error_log || ''}</div>`;
+  if (j.figure) m += `<div class="muted">Размер ${j.figure.size_mm.join(' × ')} мм · ${j.figure.faces} треуг. · ${j.figure.watertight ? 'замкнутая' : '<span class=warn>НЕ замкнутая</span>'} · ${j.figure.volume_cm3} см³</div>`;
+  if (j.times) m += `<div class="muted">Этапы: ${Object.entries(j.times).map(([k, v]) => k.split('_')[1] + ' ' + v + 's').join(' · ')}</div>`;
+  $('#msgs').innerHTML = m;
+  const f = j.files || [];
+  $('#crops').innerHTML = f.filter(x => (x.startsWith('prep/') || x.startsWith('head/fit_')) && x.endsWith('.png') && !x.startsWith('prep/parts_'))
+     .map(x => `<figure style="margin:0;text-align:center"><img src="/api/jobs/${current}/files/${x}"><figcaption class="muted" style="font-size:11px">${
+       ({'prep/partsview_front.png':'части: анфас','prep/partsview_left.png':'части: левый','prep/partsview_right.png':'части: правый','prep/partsview_body.png':'части: тело','prep/head_front.png':'анфас','prep/head_left.png':'левый бок (нос ←)','prep/head_right.png':'правый бок (нос →)','prep/body.png':'тело','head/fit_front.png':'подгонка анфас','head/fit_left.png':'подгонка левый','head/fit_right.png':'подгонка правый'})[x] || x}</figcaption></figure>`).join('')
+     + (j.status === 'done' || j.status === 'error' ? `<button class="sec" id="swap" title="Если на подписи «нос ←» нос смотрит вправо — сторона определилась неверно">Поменять стороны профилей и пересчитать</button>` : '');
+  const sw = document.getElementById('swap');
+  if (sw) sw.onclick = async () => {
+    const cur = j.params.profile1_side || 'auto';
+    const fd = new FormData(); fd.set('from_stage', 's1_prepare');
+    fd.set('profile1_side', cur === 'left' ? 'right' : cur === 'right' ? 'left' : (j.p1_detected === 'left' ? 'right' : 'left'));
+    await fetch(`/api/jobs/${current}/rerun`, { method: 'POST', body: fd }); open(current);
+  };
+  $('#logs').innerHTML = 'Логи: ' + f.filter(x => x.endsWith('.log')).map(x => `<a target=_blank href="/api/jobs/${current}/files/${x}">${x.split('/')[1]}</a>`).join(' · ');
+  $('#pal').innerHTML = (j.palette || []).map(p => `<span class="sw"><i style="background:${p.hex}"></i>${p.filament}: ${p.hex} · ${p.share}%${p.parts ? ' · ' + p.parts : ''}</span>`).join('');
+  const done = j.status === 'done';
+  $('#tools').style.display = done ? 'flex' : 'none';
+  if (done) {
+    $('#dl').href = `/api/jobs/${current}/files/out/figure.3mf`;
+    if (!$('#rc').value) $('#rc').value = j.params.colors;
+    if (!$('#rh').value) $('#rh').value = j.params.height_mm;
+    showModel();
+  }
+  if (j.status === 'done' || j.status === 'error') { clearInterval(timer); loadJobs(); }
+}
+
+$('#vq').onclick = () => { mode = 'q'; loadedUrl = null; showModel(); };
+$('#vf').onclick = () => { mode = 'f'; loadedUrl = null; showModel(); };
+$('#rr').onclick = async () => {
+  const fd = new FormData(); fd.set('from_stage', 's5_assemble');
+  fd.set('colors', $('#rc').value); fd.set('height_mm', $('#rh').value);
+  await fetch(`/api/jobs/${current}/rerun`, { method: 'POST', body: fd });
+  open(current);
+};
+
+// ---------- 3D ----------
+const box = $('#viewer');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0d10);
+const cam = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+const ctl = new OrbitControls(cam, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 1.6));
+const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(200, 300, 400); scene.add(dl);
+let model = null;
+function resize() { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(box);
+(function loop() { requestAnimationFrame(loop); ctl.update(); renderer.render(scene, cam); })();
+
+function showModel() {
+  const url = `/api/jobs/${current}/files/out/${mode === 'q' ? 'preview' : 'preview_full_color'}.glb`;
+  if (url === loadedUrl) return; loadedUrl = url;
+  new GLTFLoader().load(url + '?t=' + Date.now(), (g) => {
+    if (!box.contains(renderer.domElement)) { box.innerHTML = ''; box.appendChild(renderer.domElement); resize(); }
+    if (model) scene.remove(model);
+    model = g.scene;
+    model.traverse(o => { if (o.isMesh) {
+      // цвета вершин в GLB записаны в sRGB, а three считает их линейными — переводим, иначе всё «выцветшее»
+      const col = o.geometry.getAttribute('color'), c = new THREE.Color();
+      if (col) { for (let i = 0; i < col.count; i++) { c.fromBufferAttribute(col, i).convertSRGBToLinear(); col.setXYZ(i, c.r, c.g, c.b); } col.needsUpdate = true; }
+      o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, flatShading: mode === 'q' }); } });
+    scene.add(model);
+    const b = new THREE.Box3().setFromObject(model), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+    ctl.target.copy(c); cam.position.set(c.x, c.y + s.y * 0.1, c.z + Math.max(s.x, s.y) * 2.2); cam.near = s.y / 100; cam.far = s.y * 100; cam.updateProjectionMatrix();
+  });
+}
+
+loadJobs();
+</script>
+</body>
+</html>

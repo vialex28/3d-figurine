@@ -1,0 +1,21 @@
+services:
+  figurine:
+    build: .
+    image: figurine3d:v1
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data          # задачи: фото, промежуточные файлы, 3MF
+      - ./models:/models      # веса Hunyuan3D (~5 ГБ, качаются при первом запуске)
+      - ./app:/app            # код монтируется — правки без пересборки образа
+    environment:
+      - NUM_CHUNKS=8000       # меньше — меньше пик VRAM при извлечении поверхности
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped

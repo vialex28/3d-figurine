@@ -1,0 +1,10 @@
+# Версии под код Hunyuan3D-2 (начало 2025) и torch из базового образа — не даём pip их обновлять
+torch==2.5.1
+torchvision==0.20.1
+accelerate==1.3.0
+diffusers==0.32.2
+transformers==4.48.3
+huggingface_hub==0.28.1
+numpy<2
+opencv-python<4.11
+opencv-contrib-python<4.11

@@ -1,0 +1,20 @@
+services:
+  portrait:
+    build: ..
+    image: figurine3d:v1
+    ports: ["127.0.0.1:${FIGURINE_PORT:-8012}:8000"]
+    volumes:
+      - ./data:/data
+      - ../models:/models
+      - ./app:/app
+      - ./verify.py:/tools/verify.py:ro
+    environment:
+      NUM_CHUNKS: "${NUM_CHUNKS:-6000}"
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
