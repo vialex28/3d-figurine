@@ -1,38 +1,38 @@
 # 3D Figurine
 
-Локальное веб-приложение для создания бюста или фигурки человека по фотографиям. Загрузите анфас, по возможности добавьте два профиля и снимок в полный рост. Результат можно повернуть в браузере и скачать в **3MF** для слайсера. Без фото тела получится бюст.
+Turn photos into a **3D-printable bust or full-body figurine**. Start with a front-facing portrait. Add left and right profiles for more views of the head, and a full-body photo to include the body. Rotate the result in your browser and download a **3MF** file for your slicer.
 
-**Начните с v2** · [Windows](#windows) · [Linux](#linux) · [macOS](#macos) · [Сборка](#build) · [Первая фигурка](#first) · [Диагностика](#help)
+**Start with v2** · [Windows](#windows) · [Linux](#linux) · [macOS](#macos) · [Build](#build) · [Your first figurine](#first) · [Troubleshooting](#help)
 
-> Проект экспериментальный. Невидимые части модели достраивает нейросеть. Портретное сходство, мелкие детали и пригодность к печати зависят от фотографий, модели и настроек слайсера. Образец спортивной формы в коде привязан к одной позе.
+> This is an experimental project. The model estimates surfaces hidden from the camera. Likeness and fine detail vary with the photos and generation settings. Check the sliced layers before printing. The sports jersey example is specific to one pose.
 
-## Где можно запускать
+## Platform support
 
-| Платформа | Что работает | Статус |
+| Platform | How to run it | Test status |
 | --- | --- | --- |
-| Windows x64 с NVIDIA | Docker Desktop, Linux-контейнеры через WSL 2 | Проверено на RTX 4060 Laptop 8 ГБ |
-| Linux x86-64 с NVIDIA | Docker Engine, Compose v2, NVIDIA Container Toolkit | Инструкция для Ubuntu, отдельного теста на Linux-хосте не было |
-| macOS, Intel или Apple Silicon | Браузер и SSH-туннель к машине с NVIDIA | Локальная CUDA-генерация недоступна, туннель на Mac не проверялся |
+| Windows x64 with NVIDIA | Docker Desktop with Linux containers on WSL 2 | Tested on an RTX 4060 Laptop GPU with 8 GB of VRAM |
+| Linux x86-64 with NVIDIA | Docker Engine, Compose v2 and NVIDIA Container Toolkit | Ubuntu instructions provided. A standalone Linux host has not been tested. |
+| macOS on Intel or Apple Silicon | Browser and SSH tunnel to an NVIDIA host | No local CUDA generation. The Mac tunnel has not been tested. |
 
-### Ресурсы для генерации
+### Generation host requirements
 
-| Ресурс | Ориентир |
+| Resource | Guidance |
 | --- | --- |
-| GPU | NVIDIA с драйвером для CUDA 12.4. Для одноцветного портрета ориентируйтесь на 8 ГБ VRAM. В одном тесте PyTorch выделял около 6,5 ГиБ только на этапе формы. Для текстур желательно больше памяти. |
-| CPU и RAM | Практическая рекомендация — от 4 ядер и 16 ГБ RAM на хосте. При 32 ГБ проще выделить Docker 12–16 ГБ. Видеопамять и RAM расходуются отдельно. |
-| Диск | Рекомендуется от 60 ГБ свободного места на SSD под образы, кэш сборки, веса и задания. Локальный образ занимал около 13,5 ГБ. Серии экспериментов требуют больше места. |
-| Программы | Git, Docker с командой `docker compose`, браузер с WebGL. Python, PyTorch и CUDA Toolkit входят в образ. Драйвер NVIDIA ставится на хост. |
-| Сеть | При сборке и первой генерации нужны Docker Hub, GitHub, PyPI, Hugging Face и хранилища моделей MediaPipe. Для 3D-просмотра браузер загружает Three.js с jsDelivr. |
+| GPU | Use an NVIDIA driver compatible with CUDA 12.4. Plan for 8 GB of VRAM for single-color portraits. In one test, PyTorch allocated about 6.5 GiB during shape generation alone. Texture generation may need more. |
+| CPU and RAM | Start with 4 CPU cores and 16 GB of system RAM. With 32 GB, you can allocate 12–16 GB to Docker. System RAM and GPU memory are separate. |
+| Storage | Allow at least 60 GB of free SSD space for images, build cache, weights and jobs. The tested Docker image occupied about 13.5 GB. Keep extra space for repeated runs. |
+| Software | Install Git, Docker with `docker compose`, and a WebGL-capable browser. Docker handles Python, PyTorch and the CUDA build tools. Install the NVIDIA driver on the host. |
+| Network | The build and initial runs download files from Docker Hub, GitHub, PyPI, Hugging Face and MediaPipe model storage. The browser loads Three.js from jsDelivr for the 3D viewer. |
 
-В [Dockerfile](Dockerfile) зафиксированы PyTorch 2.5.1, CUDA 12.4 и архитектура **8.9** для расширения растеризации текстур. На другой архитектуре сначала проверьте одноцветную генерацию. Для цветного режима может потребоваться изменить `TORCH_CUDA_ARCH_LIST` под свою [видеокарту](https://developer.nvidia.com/cuda-gpus) и пересобрать образ. Для новых GPU также может понадобиться обновление PyTorch и CUDA. CPU, AMD и Apple Metal в этом конвейере не поддерживаются.
+The [Dockerfile](Dockerfile) pins PyTorch 2.5.1 and CUDA 12.4. It builds the texture rasterizer for NVIDIA compute capability **8.9**. If your GPU uses a different architecture, test single-color generation first. For color output, you may need to set `TORCH_CUDA_ARCH_LIST` to your [GPU’s compute capability](https://developer.nvidia.com/cuda-gpus) and rebuild. Newer GPUs may also require newer PyTorch and CUDA versions. This pipeline does not support CPU-only generation, AMD GPUs or Apple Metal.
 
 <a id="windows"></a>
-## 1А. Windows
+## 1A. Set up Windows
 
-1. Установите [Git for Windows](https://git-scm.com/download/win) и обновите [драйвер NVIDIA](https://www.nvidia.com/en-us/drivers/). Проверьте, что виртуализация включена.
-2. Если WSL ещё нет, откройте PowerShell от администратора, выполните `wsl --install` и перезагрузитесь по запросу. Затем выполните `wsl --update` и `wsl --status`. [Инструкция Microsoft](https://learn.microsoft.com/windows/wsl/install).
-3. Установите [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). Запустите его, выберите Linux-контейнеры и включите **Settings → General → Use the WSL 2 based engine**. [Требования Docker для GPU](https://docs.docker.com/desktop/features/gpu/).
-4. В обычном PowerShell выполните проверку ниже. Если Docker сообщает, что не может подключиться к движку, дождитесь запуска Docker Desktop.
+1. Install [Git for Windows](https://git-scm.com/download/win), update your [NVIDIA driver](https://www.nvidia.com/en-us/drivers/) and make sure hardware virtualization is enabled.
+2. If WSL is missing, open PowerShell as administrator, run `wsl --install` and restart when prompted. Run `wsl --update` and `wsl --status`. See [Microsoft’s WSL guide](https://learn.microsoft.com/windows/wsl/install).
+3. Install and start [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). Select Linux containers and enable **Settings → General → Use the WSL 2 based engine**. See [Docker’s GPU requirements](https://docs.docker.com/desktop/features/gpu/).
+4. Run these checks in a regular PowerShell window. If Docker cannot connect to the engine, wait for Docker Desktop to finish starting.
 
 ```powershell
 nvidia-smi
@@ -41,16 +41,16 @@ docker version
 docker compose version
 ```
 
-Переходите к [сборке](#build). Команды можно выполнять из PowerShell без установки Python в Windows.
+Continue to [build v2](#build). You can use PowerShell throughout without installing Python on Windows.
 
 <a id="linux"></a>
-## 1Б. Linux
+## 1B. Set up Linux
 
-Пример для Ubuntu x86-64 с обычным системным Docker Engine. Для rootless Docker следуйте отдельному разделу инструкции NVIDIA.
+These steps assume Ubuntu x86-64 with a system-wide Docker Engine. For rootless Docker, use the rootless configuration in NVIDIA’s guide.
 
-1. Установите драйвер NVIDIA. Команда `nvidia-smi` должна показать видеокарту.
-2. Установите Git командой `sudo apt update && sudo apt install -y git`. По [инструкции Docker для Ubuntu](https://docs.docker.com/engine/install/ubuntu/) подключите официальный apt-репозиторий и установите Docker Engine с плагинами Buildx и Compose.
-3. Подключите репозиторий NVIDIA и установите `nvidia-container-toolkit` по [инструкции NVIDIA](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Настройте runtime командами ниже. Перезапуск Docker может прервать другие контейнеры.
+1. Install the NVIDIA driver and run `nvidia-smi`. Confirm that it lists your GPU.
+2. Install Git with `sudo apt update && sudo apt install -y git`. Follow [Docker’s Ubuntu guide](https://docs.docker.com/engine/install/ubuntu/) to add the official apt repository and install Docker Engine with the Buildx and Compose plugins.
+3. Follow [NVIDIA’s installation guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) to add the NVIDIA repository and install `nvidia-container-toolkit`. Configure the runtime below. Restarting Docker may interrupt other containers.
 
 ```bash
 sudo nvidia-ctk runtime configure --runtime=docker
@@ -59,27 +59,27 @@ docker version
 docker compose version
 ```
 
-4. Если текущий пользователь не имеет доступа к Docker, выполняйте команды `docker` через `sudo`. Файлы в подключённых каталогах могут принадлежать root. Перейдите к [сборке](#build).
+If your account cannot access Docker, prefix the `docker` commands with `sudo`. Files in mounted directories may belong to root. Continue to [build v2](#build).
 
 <a id="macos"></a>
-## 1В. macOS
+## 1C. Connect from macOS
 
-Генератор вызывает CUDA напрямую. Docker Desktop на Mac не предоставляет ему NVIDIA GPU. Если есть второй компьютер с NVIDIA, можно управлять приложением с Mac.
+The generator calls CUDA directly. Docker Desktop on macOS cannot provide the NVIDIA GPU it needs. You can use a Mac to control a second computer that has a compatible GPU.
 
-1. На компьютере с GPU выполните раздел для его ОС и шаги 2–3 ниже. Проверьте, что там открывается приложение на порту 8012 и работает SSH-сервер.
-2. В Terminal на Mac подставьте имя пользователя и адрес этого компьютера вместо `user@gpu-host`.
+1. On the GPU host, follow the Windows or Linux instructions and complete steps 2 and 3 below. Confirm that the app opens on port 8012 and that the host accepts SSH connections.
+2. Open Terminal on your Mac. Replace `user@gpu-host` with your username and the address of the GPU host.
 
 ```bash
 ssh -N -L 127.0.0.1:8012:127.0.0.1:8012 user@gpu-host
 ```
 
-3. Оставьте терминал открытым. На Mac откройте [127.0.0.1:8012](http://127.0.0.1:8012) и [загрузите фотографии](#first). Файлы попадут на компьютер с GPU. Готовый 3MF можно скачать на Mac.
-4. Для отключения нажмите Ctrl+C в терминале. На сервере приложение продолжит работать. Если локальный порт занят, замените первое `8012` на `8013` и используйте новый порт в браузере.
+3. Leave Terminal open. On your Mac, visit [127.0.0.1:8012](http://127.0.0.1:8012) and [upload your photos](#first). The GPU host stores and processes them. You can download the finished 3MF to your Mac.
+4. Press Ctrl+C in Terminal to close the tunnel. The app keeps running on the host. If the local port is busy, change the first `8012` to `8013` and use that port in your browser.
 
 <a id="build"></a>
-## 2. Клонирование и сборка v2
+## 2. Clone and build v2
 
-Выполняйте на машине с NVIDIA. Дальнейшие команды одинаковы для PowerShell и Bash. Оставайтесь в каталоге **v2**. В корне находится ранняя версия v1 с отдельным Compose-файлом.
+Run these commands on the NVIDIA host in PowerShell or Bash. **Stay in the `v2` directory** for the remaining commands. The repository root contains a separate Compose file for the older v1 application.
 
 ```bash
 git clone https://github.com/vialex28/3d-figurine.git
@@ -88,27 +88,27 @@ docker compose -p figurinev2 config --quiet
 docker compose -p figurinev2 build portrait
 ```
 
-При первой сборке Docker загружает большие базовые образы и компилирует CUDA-расширение. Имя образа `figurine3d:v1` сохранено для совместимости. Сервис `portrait` монтирует текущий код из `v2/app` в `/app`.
+The first build downloads large base images and compiles a CUDA extension. The image retains the tag `figurine3d:v1` for compatibility. The `portrait` service mounts the current code from `v2/app` into `/app`.
 
-Проверьте GPU **внутри контейнера**, прежде чем загружать фотографии.
+Check GPU access **inside the container** before uploading photos.
 
 ```bash
 docker compose -p figurinev2 run --rm --no-deps portrait python -c "import torch, mediapipe, pymeshlab; assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.cuda.get_device_name(0))"
 ```
 
-Ожидаемый результат — название вашей видеокарты. Если проверка не прошла, см. [диагностику](#help).
+You should see your GPU’s name. If the check fails, see [Troubleshooting](#help).
 
-### Дополнительно. Уточнение лица через 3DDFA V2
+### Optional facial refinement with 3DDFA V2
 
-Основной режим работает и без этих файлов. Для дополнительной коррекции рельефа лица в режиме «Портрет 512» ознакомьтесь с условиями [3DDFA V2](https://github.com/cleardusk/3DDFA_V2) и используемых моделей. При необходимости выполните один раз из `v2`.
+You can generate a portrait without these files. For extra facial detail in Portrait 512 mode, review the terms for [3DDFA V2](https://github.com/cleardusk/3DDFA_V2) and its models, then run this command once from `v2`.
 
 ```bash
 docker compose -p figurinev2 run --rm --no-deps portrait sh -ec "python -m pip install --no-deps onnx==1.17.0 && python setup_face.py"
 ```
 
-[Скрипт](v2/app/setup_face.py) загружает данные и описание MobileNet из закреплённой ревизии, сверяет SHA-256, конвертирует веса и сравнивает выход ONNX с PyTorch. В `models/tddfa/` появятся `mb.onnx` и `face.npz`. Повторный запуск сохраняет готовую пару. Если один файл отсутствует, сначала перенесите оставшийся в резервную папку.
+The [setup script](v2/app/setup_face.py) downloads the model data and MobileNet definition from a pinned revision, verifies SHA-256 checksums, converts the weights and compares ONNX output with PyTorch. It creates `mb.onnx` and `face.npz` in `models/tddfa/`. Running it again preserves a complete installation. If only one file exists, move it to a backup directory before retrying.
 
-## 3. Запуск и проверка
+## 3. Start the app
 
 ```bash
 docker compose -p figurinev2 up -d portrait
@@ -116,66 +116,68 @@ docker compose -p figurinev2 ps
 docker compose -p figurinev2 exec -T portrait python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/api/jobs').status)"
 ```
 
-После запуска статус ответа должен быть `200`. При отказе в соединении подождите несколько секунд и повторите последнюю команду. Откройте **[http://127.0.0.1:8012](http://127.0.0.1:8012)**. Для API доступна [интерактивная документация](http://127.0.0.1:8012/docs).
+The last command should print `200`. If the connection fails during startup, wait a few seconds and retry that command. Open **[http://127.0.0.1:8012](http://127.0.0.1:8012)** or explore the [interactive API docs](http://127.0.0.1:8012/docs).
 
 <a id="first"></a>
-## 4. Первая фигурка
+## 4. Make your first figurine
 
-1. **Для быстрой проверки** загрузите один чёткий анфас, выберите один цвет и «Портрет 512». Нажмите **Сделать модель**. Получится бюст. Первый запуск загружает веса автоматически и занимает больше времени. Переход на другую модель может вызвать новую загрузку.
-2. **Для фигурки в полный рост** создайте новое задание. Добавьте к анфасу фото от макушки до подошв. Держите руки на расстоянии от туловища, оставьте просвет между ногами. Для зеркального селфи отметьте соответствующее поле.
-3. **Для профилей** снимите обе стороны с поворотом около 90°, при ровном свете, без наушников. Снимайте с расстояния от метра, избегайте широкоугольного крупного плана. Проверьте предупреждения о пропущенных ракурсах. Один принятый профиль программа отражает зеркально.
-4. Начните со 150 мм, одного цвета и подставки. Масштаб головы 112% применяется к оценке на конкретном фото. Если голова велика, уменьшите процент и нажмите **Пересчитать**. Пересборка использует готовую геометрию. Для генерации цветной текстуры укажите несколько цветов при создании нового задания.
-5. Дождитесь завершения, осмотрите лицо, шею, пальцы и опору со всех сторон. Нажмите **Скачать 3MF**. Проверьте размеры, свесы, поддержки и мелкий рельеф в предпросмотре слоёв своего слайсера. Высота с подставкой может отличаться от заданной. Например, при 150 мм получалось 151,6 мм.
+The web interface is in Russian. The labels below match the controls you’ll see.
 
-Во время работы задания выполняются по очереди на одной GPU. [Этапы, проверка геометрии и экспериментальные настройки](v2/README.md).
+1. **Try a bust first.** Upload a clear front-facing portrait, select one color and Portrait 512 (**Портрет 512**), then click **Сделать модель** (Create model). The first run takes longer because the app downloads weights. Switching models may trigger additional downloads.
+2. **For a full-body figurine**, start a new job and add a photo showing the entire person from head to soles. Keep the arms slightly away from the torso and leave space between the legs. Check the mirror selfie option if applicable.
+3. **For side views**, photograph both profiles at about 90° in even light. Remove headphones and stand at least a meter from the camera to avoid wide-angle distortion. Check for warnings about skipped views. If the app accepts only one profile, it mirrors that view for the opposite side.
+4. Start with 150 mm, one color and a base. The default head scale of 112% applies to an estimate from each photo. If the head looks too large, lower the percentage and click **Пересчитать** (Recalculate) to reuse the existing geometry. For color textures, select multiple colors when creating a new job.
+5. Once the job finishes, inspect the face, neck, fingers and base from several angles. Click **Скачать 3MF** (Download 3MF). Check dimensions, overhangs, supports and fine details in your slicer’s layer preview. The base affects total height. A 150 mm setting produced a 151.6 mm model in one test.
 
-## Что сохраняется
+Jobs run sequentially on one GPU. See the [v2 guide](v2/README.md) for pipeline stages, mesh checks and experimental settings.
 
-Все пути ниже указаны от корня клона. У каждого задания есть отдельный каталог.
+## Files and privacy
 
-| Путь | Содержимое |
+Paths are relative to the repository root. Each job has a separate directory.
+
+| Path | Contents |
 | --- | --- |
-| `models/` | Кэш весов, общий для v1 и v2 |
-| `v2/data/jobs/<id>/input/` | Загруженные фотографии |
-| `v2/data/jobs/<id>/params.json` | Настройки генерации |
-| `v2/data/jobs/<id>/logs/` | Лог каждого этапа |
-| `v2/data/jobs/<id>/figure/figure.ply` | Геометрия до экспорта |
-| `v2/data/jobs/<id>/out/figure.3mf` | Модель в миллиметрах для слайсера |
-| `v2/data/jobs/<id>/out/preview.glb` | Предпросмотр в браузере |
+| `models/` | Model weights shared by v1 and v2 |
+| `v2/data/jobs/<id>/input/` | Uploaded photos |
+| `v2/data/jobs/<id>/params.json` | Generation settings |
+| `v2/data/jobs/<id>/logs/` | Logs for each stage |
+| `v2/data/jobs/<id>/figure/figure.ply` | Assembled mesh before export |
+| `v2/data/jobs/<id>/out/figure.3mf` | Model in millimeters for your slicer |
+| `v2/data/jobs/<id>/out/preview.glb` | Browser preview |
 
-**Приватность.** Обработка выполняется на машине с GPU. Приложение хранит фотографии и результаты после остановки. Встроенной авторизации нет. Оставьте привязку к `127.0.0.1` и не публикуйте порт в интернет. Веса и пользовательские данные исключены из Git. Сохраняйте нужные результаты отдельно перед удалением заданий.
+The GPU host retains photos and results after shutdown. **The app has no built-in authentication.** Keep it bound to `127.0.0.1` and avoid exposing the port to the internet. Git ignores weights and user data. Back up any results you want to keep before deleting a job.
 
-## Управление из каталога v2
+## Manage the service from `v2`
 
-| Действие | Команда |
+| Action | Command |
 | --- | --- |
-| Смотреть серверный лог | `docker compose -p figurinev2 logs -f --tail 60 portrait` |
-| Остановить с сохранением файлов | `docker compose -p figurinev2 down` |
-| Снова запустить | `docker compose -p figurinev2 up -d portrait` |
-| Обновить после завершения очереди | `git pull --ff-only`, затем `docker compose -p figurinev2 up -d --build portrait` |
+| Follow server logs | `docker compose -p figurinev2 logs -f --tail 60 portrait` |
+| Stop and keep files | `docker compose -p figurinev2 down` |
+| Start again | `docker compose -p figurinev2 up -d portrait` |
+| Update once the queue is empty | `git pull --ff-only` followed by `docker compose -p figurinev2 up -d --build portrait` |
 
 <a id="help"></a>
-## Диагностика
+## Troubleshooting
 
-| Симптом | Что проверить |
+| Symptom | What to check |
 | --- | --- |
-| `could not select device driver` или `CUDA unavailable` | Проверьте `nvidia-smi` и тест GPU из шага 2. На Windows проверьте WSL 2 и Linux-контейнеры. На Linux проверьте настройку NVIDIA Container Toolkit. |
-| `CUDA out of memory` | Закройте приложения, занимающие VRAM. Начните с одного цвета. При сбое декодирования уменьшите `NUM_CHUNKS` до 3000. Это не уменьшает размер весов. |
-| Контейнер завершился с кодом 137 | Проверьте доступную RAM, лимит WSL 2 или Docker, журнал ядра и свободное место. |
-| Не загружаются веса | Проверьте доступ к Hugging Face и GitHub, свободное место и запись в `models/`. В истории откройте лог упавшего этапа. |
-| Пустое окно 3D | Проверьте WebGL и доступ к `cdn.jsdelivr.net`. Состояние задачи видно через `/api/jobs`. |
-| Порт 8012 занят | Задайте другой `FIGURINE_PORT` и пересоздайте сервис. |
-| После клонирования отсутствует история | Это ожидаемо. В репозитории нет чужих фото, заданий или результатов. |
+| `could not select device driver` or `CUDA unavailable` | Run `nvidia-smi` and repeat the GPU check in step 2. On Windows, check WSL 2 and Linux containers. On Linux, check NVIDIA Container Toolkit configuration. |
+| `CUDA out of memory` | Close other apps using VRAM and try one color. If decoding fails, lower `NUM_CHUNKS` to 3000. The weights still require the same amount of memory. |
+| Container exits with code 137 | Check available RAM, WSL 2 or Docker limits, kernel logs and disk space. |
+| Weight downloads fail | Check access to Hugging Face and GitHub, free disk space and write permissions for `models/`. Open the failed stage’s log in the job history. |
+| Blank 3D viewer | Check WebGL and access to `cdn.jsdelivr.net`. You can still check job status at `/api/jobs`. |
+| Port 8012 is busy | Change `FIGURINE_PORT` and recreate the service. |
+| Empty history after cloning | A fresh clone contains no photos, jobs or generated results. |
 
-Пример файла `v2/.env` для смены порта и размера пакета. Можно оставить только нужную строку.
+To change the port or decoding chunk size, create `v2/.env` with either or both lines below.
 
 ```dotenv
 FIGURINE_PORT=8013
 NUM_CHUNKS=3000
 ```
 
-После завершения активных заданий выполните `docker compose -p figurinev2 up -d --force-recreate portrait`. При смене порта используйте новый адрес.
+Wait for active jobs to finish, then run `docker compose -p figurinev2 up -d --force-recreate portrait`. If you changed the port, use the new address in your browser.
 
-## Компоненты
+## Components
 
-[Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2) и [Hunyuan3D-2mv](https://huggingface.co/tencent/Hunyuan3D-2mv) строят форму. MediaPipe находит ориентиры, rembg отделяет фон, trimesh, Manifold и MeshLab обрабатывают сетку. FastAPI обслуживает интерфейс, Three.js показывает результат. У внешних компонентов и моделей свои условия использования. Веса в репозиторий не включены.
+[Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2) and [Hunyuan3D-2mv](https://huggingface.co/tencent/Hunyuan3D-2mv) generate the geometry. MediaPipe detects landmarks, rembg removes backgrounds, and trimesh, Manifold and MeshLab process meshes. FastAPI serves the web app and Three.js renders the preview. Third-party components and models have their own terms of use. The repository excludes model weights.
